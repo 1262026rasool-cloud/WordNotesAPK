@@ -1,0 +1,2 @@
+rootProject.name = "WordNotesAPK"
+include ':app'
