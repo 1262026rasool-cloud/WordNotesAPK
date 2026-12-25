@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Word Notes</title>
+  <style>
+    body { font-family: Tahoma, Arial, sans-serif; margin: 0; background: #f3f4f6; }
+    header { background: #1d4ed8; color: #fff; padding: 10px 14px; display: flex; gap: 8px; align-items: center; }
+    header input { flex: 1; padding: 6px 10px; border-radius: 6px; border: none; font-size: 15px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; background: #e5e7eb; border-bottom: 1px solid #cbd5e1; }
+    button, select { padding: 6px 9px; border: 1px solid #94a3b8; background: #fff; border-radius: 5px; cursor: pointer; font-size: 13px; }
+    .layout { display: flex; height: calc(100vh - 108px); }
+    aside { width: 140px; background: #fff; border-left: 1px solid #cbd5e1; overflow-y: auto; padding: 6px; }
+    .note-item { padding: 7px; border-radius: 5px; margin-bottom: 4px; cursor: pointer; font-size: 13px; background: #f8fafc; }
+    .note-item.active { background: #dbeafe; font-weight: bold; }
+    main { flex: 1; padding: 12px; overflow-y: auto; }
+    #editor { min-height: 75vh; background: #fff; padding: 16px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.08); outline: none; line-height: 1.7; }
+    table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+    td, th { border: 1px solid #64748b; padding: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <button onclick="newNote()">+ جديد</button>
+    <input id="titleInput" placeholder="عنوان المستند..." oninput="saveCurrent()" />
+    <button onclick="exportHTML()">تصدير</button>
+  </header>
+  <div class="toolbar">
+    <button onclick="cmd('bold')"><b>B</b></button>
+    <button onclick="cmd('italic')"><i>I</i></button>
+    <button onclick="cmd('underline')"><u>U</u></button>
+    <select onchange="cmd('fontSize', this.value)">
+      <option value="3">حجم عادي</option>
+      <option value="4">متوسط</option>
+      <option value="5">كبير</option>
+      <option value="6">عنوان</option>
+    </select>
+    <input type="color" onchange="cmd('foreColor', this.value)" title="لون النص" />
+    <button onclick="cmd('justifyRight')">يمين</button>
+    <button onclick="cmd('justifyCenter')">وسط</button>
+    <button onclick="cmd('justifyLeft')">يسار</button>
+    <button onclick="cmd('insertUnorderedList')">• قائمة</button>
+    <button onclick="insertTable()">جدول</button>
+  </div>
+  <div class="layout">
+    <aside id="notesList"></aside>
+    <main><div id="editor" contenteditable="true" oninput="saveCurrent()"></div></main>
+  </div>
+  <script>
+    const KEY = "word_notes_v1";
+    let notes = JSON.parse(localStorage.getItem(KEY) || "[]");
+    let currentId = notes[0]?.id || null;
+    function saveStorage() { localStorage.setItem(KEY, JSON.stringify(notes)); }
+    function newNote() {
+      const id = Date.now().toString();
+      notes.unshift({ id, title: "ملاحظة جديدة", html: "<p></p>" });
+      currentId = id; saveStorage(); render();
+    }
+    function selectNote(id) { currentId = id; render(); }
+    function saveCurrent() {
+      const n = notes.find(x => x.id === currentId);
+      if (!n) return;
+      n.title = document.getElementById("titleInput").value || "بدون عنوان";
+      n.html = document.getElementById("editor").innerHTML;
+      saveStorage(); renderListOnly();
+    }
+    function cmd(name, val = null) { document.execCommand(name, false, val); saveCurrent(); }
+    function insertTable() { cmd("insertHTML", "<table><tr><th>عمود 1</th><th>عمود 2</th></tr><tr><td></td><td></td></tr></table><p><br></p>"); }
+    function exportHTML() {
+      const n = notes.find(x => x.id === currentId);
+      if (!n) return;
+      const blob = new Blob([`<!DOCTYPE html><html dir="rtl"><meta charset="utf-8"><body>${n.html}</body></html>`], { type: "text/html" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = (n.title || "note") + ".html";
+      a.click();
+    }
+    function renderListOnly() {
+      const el = document.getElementById("notesList");
+      el.innerHTML = notes.map(n => `<div class="note-item ${n.id === currentId ? "active" : ""}" onclick="selectNote('${n.id}')">${n.title}</div>`).join("");
+    }
+    function render() {
+      if (!notes.length) { newNote(); return; }
+      const n = notes.find(x => x.id === currentId) || notes[0];
+      currentId = n.id;
+      document.getElementById("titleInput").value = n.title;
+      document.getElementById("editor").innerHTML = n.html;
+      renderListOnly();
+    }
+    render();
+  </script>
+</body>
+</html>
